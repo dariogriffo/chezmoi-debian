@@ -1,0 +1,61 @@
+#!/usr/bin/make -f
+DEB_HOST_ARCH ?= $(shell dpkg-architecture -qDEB_HOST_ARCH)
+CHEZMOI_VERSION := $(shell dpkg-parsechangelog -S Version | sed 's/[-~].*//')
+
+# Upstream spells ppc64el as ppc64le in its asset names
+ifeq ($(DEB_HOST_ARCH),ppc64el)
+UPSTREAM_ARCH := ppc64le
+else
+UPSTREAM_ARCH := $(DEB_HOST_ARCH)
+endif
+CHEZMOI_RELEASE := chezmoi_$(CHEZMOI_VERSION)_linux_$(UPSTREAM_ARCH)
+
+# Runtime libraries of upstream's binaries, measured per arch (see
+# build_debian.sh): only amd64 is a cgo build (glibc 2.34); the rest are
+# static Go binaries with no dependencies.
+ifeq ($(DEB_HOST_ARCH),amd64)
+CHEZMOI_DEPENDS := libc6 (>= 2.34)
+else
+CHEZMOI_DEPENDS :=
+endif
+
+%:
+	dh $@
+
+override_dh_auto_configure:
+
+override_dh_auto_build:
+	@case "$(DEB_HOST_ARCH)" in \
+		amd64|arm64|armel|armhf|i386|loong64|ppc64el|riscv64|s390x) ;; \
+		*) echo "Unsupported architecture: $(DEB_HOST_ARCH)"; exit 1 ;; \
+	esac; \
+	echo "Downloading $(CHEZMOI_RELEASE).deb..."; \
+	wget -q "https://github.com/twpayne/chezmoi/releases/download/v$(CHEZMOI_VERSION)/$(CHEZMOI_RELEASE).deb"; \
+	dpkg-deb -x "$(CHEZMOI_RELEASE).deb" "$(CHEZMOI_RELEASE)"; \
+	rm -f "$(CHEZMOI_RELEASE).deb"; \
+	[ -f "$(CHEZMOI_RELEASE)/usr/bin/chezmoi" ] || { echo "Unexpected package layout: $(CHEZMOI_RELEASE)/usr/bin/chezmoi not found"; exit 1; }
+
+# Binary and completions from upstream's .deb, at the same paths as there
+# (the bash one where Debian's own chezmoi puts it).
+override_dh_auto_install:
+	install -D -m 755 "$(CHEZMOI_RELEASE)/usr/bin/chezmoi" debian/chezmoi/usr/bin/chezmoi
+	install -D -m 644 "$(CHEZMOI_RELEASE)/usr/share/bash-completion/completions/chezmoi" debian/chezmoi/usr/share/bash-completion/completions/chezmoi
+	install -D -m 644 "$(CHEZMOI_RELEASE)/usr/share/zsh/vendor-completions/_chezmoi" debian/chezmoi/usr/share/zsh/vendor-completions/_chezmoi
+	install -D -m 644 "$(CHEZMOI_RELEASE)/usr/share/fish/vendor_completions.d/chezmoi.fish" debian/chezmoi/usr/share/fish/vendor_completions.d/chezmoi.fish
+
+override_dh_auto_test:
+
+override_dh_auto_clean:
+	rm -rf chezmoi_*_linux_* || true
+
+override_dh_gencontrol:
+	dh_gencontrol -- -Vchezmoi:Depends="$(CHEZMOI_DEPENDS)"
+
+# Prebuilt upstream binary: keep it as shipped
+override_dh_strip:
+
+override_dh_dwz:
+
+override_dh_shlibdeps:
+
+override_dh_makeshlibs:

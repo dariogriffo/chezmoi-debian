@@ -1,0 +1,27 @@
+Source: chezmoi
+Section: vcs
+Priority: optional
+Maintainer: Dario Griffo <dariogriffo@gmail.com>
+Build-Depends: debhelper-compat (= 13), wget, ca-certificates
+Standards-Version: 4.6.2
+Homepage: https://www.chezmoi.io/
+Rules-Requires-Root: no
+
+Package: chezmoi
+Architecture: amd64 arm64 armel armhf i386 loong64 ppc64el riscv64 s390x
+Depends: ${misc:Depends}, ${chezmoi:Depends}
+Recommends: git
+Suggests: bash-completion
+Description: manage your dotfiles across multiple machines, securely
+ chezmoi helps you manage your personal configuration files (dotfiles)
+ across multiple machines. It goes beyond symlinking or a bare git repo:
+ .
+  * templates, to handle small differences between machines
+  * password manager support, to keep secrets out of the repository
+  * importing files from archives (shell and editor plugins)
+  * full file encryption with age, gpg, git-crypt or transcrypt
+  * running scripts, to handle everything else
+ .
+ Shell completions for bash, zsh and fish are included. Updates come
+ through apt: "chezmoi upgrade" would bypass apt and install upstream's
+ own .deb with dpkg, so use apt upgrade instead.
